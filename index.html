@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>XO's Game Hub</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #111;
+      color: #fff;
+      margin: 0;
+      padding: 0;
+      text-align: center;
+      overflow-x: hidden;
+    }
+    h1 {
+      color: #00ffcc;
+      margin-top: 40px;
+    }
+    .menu, .game-container {
+      display: none;
+      padding: 20px;
+    }
+    .menu.active, .game-container.active {
+      display: block;
+    }
+    button {
+      background: #00ffcc;
+      color: #000;
+      border: none;
+      padding: 12px 24px;
+      margin: 10px;
+      font-size: 1.2em;
+      cursor: pointer;
+      border-radius: 5px;
+    }
+    button:hover {
+      background: #00c9aa;
+    }
+    /* XO's Tic Tac Toe styles */
+    #board {
+      display: grid;
+      grid-template-columns: repeat(3, 100px);
+      grid-template-rows: repeat(3, 100px);
+      gap: 5px;
+      justify-content: center;
+      margin: 20px auto;
+    }
+    .cell {
+      background: #222;
+      border: 2px solid #00ffcc;
+      font-size: 2.5em;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+    }
+    .cell.taken {
+      cursor: not-allowed;
+    }
+    .cell.cheated {
+      border-color: #ff0066;
+      background: #330011;
+    }
+    #xo-says {
+      font-style: italic;
+      margin: 15px;
+      height: 30px;
+    }
+    select {
+      margin: 10px;
+      padding: 8px;
+      font-size: 1em;
+    }
+    /* Jason's Ships styles */
+    #gameArea {
+      position: relative;
+      width: 100vw;
+      height: 70vh;
+      background-color: #111;
+      margin: 0 auto;
+      overflow: hidden;
+      border: 2px solid #00ffcc;
+      border-radius: 8px;
+      max-width: 600px;
+    }
+    .ship {
+      position: absolute;
+      width: 60px;
+      height: 60px;
+      border-radius: 10px;
+    }
+    #player {
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background-color: #00ffcc;
+    }
+    #jason {
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background-color: red;
+      transition: none; /* Remove transition for smoother teleportation in Excalibur mode */
+    }
+    .bullet {
+      position: absolute;
+      width: 5px;
+      height: 20px;
+      border-radius: 2px;
+    }
+    .bullet.enemy {
+      background: red;
+    }
+    .bullet.player {
+      background: #00ffcc;
+    }
+    #hud {
+      color: white;
+      font-size: 16px;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Welcome to XO's Game Hub</h1>
+
+  <!-- Main Menu -->
+  <div id="mainMenu" class="menu active">
+    <button onclick="startXOGame()">🎮 Play XO's Tic Tac Toe</button>
+    <button onclick="startJasonsShips()">🚀 Play Jason's Ships</button>
+  </div>
+
+  <!-- XO's Tic Tac Toe -->
+  <div id="xoGame" class="game-container">
+    <h2>XO's Tic Tac Toe</h2>
+    <label for="difficulty">Difficulty: </label>
+    <select id="difficulty">
+      <option value="easy">Easy</option>
+      <option value="medium">Medium</option>
+      <option value="hard">Hard</option>
+      <option value="impossible">Impossible</option>
+      <option value="absolute">Absolute XO</option>
+    </select>
+    <div id="board"></div>
+    <div id="xo-says"></div>
+    <button onclick="resetGame()">Restart Game</button>
+    <button onclick="goBackToMenu()">⬅ Back to Menu</button>
+  </div>
+
+  <!-- Jason's Ships -->
+  <div id="jasonsShipsGame" class="game-container">
+    <h2>Jason's Ships</h2>
+    <label for="shipDifficulty">Difficulty: </label>
+    <select id="shipDifficulty">
+      <option value="easy">Easy</option>
+      <option value="medium" selected>Medium</option>
+      <option value="hard">Hard</option>
+      <option value="bot">Excalibur is watching</option>
+    </select>
+
+    <div id="gameArea">
+      <div id="player" class="ship"></div>
+      <div id="jason" class="ship"></div>
+    </div>
+    <div id="hud">
+      Player HP: <span id="playerHp">5</span> | Jason HP: <span id="jasonHp">5</span>
+    </div>
+    <button onclick="goBackToMenu()">⬅ Back to Menu</button>
+  </div>
+
+  <script>
+    // --- MENU & GAME SWITCHING ---
+    const mainMenu = document.getElementById("mainMenu");
+    const xoGame = document.getElementById("xoGame");
+    const jasonsShipsGame = document.getElementById("jasonsShipsGame");
+
+    function startXOGame() {
+      mainMenu.classList.remove("active");
+      jasonsShipsGame.classList.remove("active");
+      xoGame.classList.add("active");
+      resetGame(true);
+    }
+
+    function startJasonsShips() {
+      mainMenu.classList.remove("active");
+      xoGame.classList.remove("active");
+      jasonsShipsGame.classList.add("active");
+      resetShipsGame();
+    }
+
+    function goBackToMenu() {
+      xoGame.classList.remove("active");
+      jasonsShipsGame.classList.remove("active");
+      mainMenu.classList.add("active");
+      stopJasonGame();
+    }
+
+    // ========== XO's TIC TAC TOE ==========
+    const boardEl = document.getElementById("board");
+    const xoSaysEl = document.getElementById("xo-says");
+    const difficultySelect = document.getElementById("difficulty");
+
+    let board = Array(9).fill("");
+    let player = "X";
+    let ai = "O";
+    let gameOver = false;
+    let absoluteXO = false;
+    let cheatedCells = new Set();
+
+    const taunts = [
+      "Hehehe, I can easily beat that.",
+      "You think that was smart?",
+      "Nice try, human.",
+      "Interesting... but futile.",
+      "I'm just getting started!",
+      "This is too easy for me.",
+      "You're making this fun!",
+      "You're no match for XO!",
+      "I will win no matter what!"
+    ];
+    const loseDialogue = [
+      "Noooooo!",
+      "You got lucky this time...",
+      "How did you do that!?",
+      "I underestimated you.",
+      "You are a worthy opponent..."
+    ];
+    const winDialogue = [
+      "I win again!",
+      "Too easy!",
+      "Better luck next time!",
+      "You can't beat me!",
+      "I am unbeatable!",
+      "Bow to XO!",
+      "The board is mine!",
+      "As expected, I win!"
+    ];
+    const drawDialogue = [
+      "A draw? Hmph.",
+      "We are evenly matched... for now.",
+      "Let's call it a tie... barely.",
+      "This was a good game.",
+      "You almost had me there."
+    ];
+    const startDialogue = [
+      "Ready to lose?",
+      "Let's see what you've got!",
+      "Prepare to be defeated!",
+      "Another challenger? Bring it on!",
+      "I hope you're ready for a challenge!"
+    ];
+    const cheatDialogue = [
+      "Ahaha, you found the cheat!",
+      "You think you can outsmart me?",
+      "Cheating won't help you win!",
+      "Nice try, but I always win!",
+      "You think cheating will save you?",
+      "Cheaters never prosper!",
+      "I am inevitable!",
+      "Reality bends to my will!",
+      "The board obeys ME!",
+      "I control this game!",
+      "Your X becomes my O!",
+      "Pathetic human logic!"
+    ];
+
+    function drawBoard() {
+      boardEl.innerHTML = "";
+      board.forEach((cell, index) => {
+        const cellEl = document.createElement("div");
+        cellEl.className = "cell";
+        if (cell) cellEl.classList.add("taken");
+        if (cheatedCells.has(index)) cellEl.classList.add("cheated");
+        cellEl.textContent = cell;
+        cellEl.addEventListener("click", () => handleMove(index));
+        boardEl.appendChild(cellEl);
+      });
+    }
+
+    function handleMove(index) {
+      if (gameOver || board[index]) return;
+
+      board[index] = player;
+      drawBoard();
+
+      // In Absolute XO mode, check if player is about to win and cheat immediately
+      if (absoluteXO) {
+        if (checkWinner(board, player)) {
+          // Player won, but we're in absolute mode - cheat!
+          cheatToWin();
+          return;
+        }
+        
+        // Check if player can win next turn and block/cheat preemptively
+        if (playerCanWinNextTurn()) {
+          setTimeout(() => {
+            cheatToWin();
+          }, 800);
+          return;
+        }
+      } else {
+        // Normal game mode - check for actual player win
+        if (checkWinner(board, player)) {
+          xoSaysEl.textContent = "XO: " + loseDialogue[Math.floor(Math.random() * loseDialogue.length)];
+          gameOver = true;
+          return;
+        }
+      }
+
+      if (board.every(cell => cell)) {
+        if (absoluteXO) {
+          // Force a win even if board is full
+          setTimeout(() => cheatToWin(), 300);
+        } else {
+          xoSaysEl.textContent = "XO: " + drawDialogue[Math.floor(Math.random() * drawDialogue.length)];
+          gameOver = true;
+        }
+        return;
+      }
+
+      setTimeout(aiMove, 500);
+    }
+
+    function playerCanWinNextTurn() {
+      // Check if player has two in a row and can win with one more move
+      for (let i = 0; i < 9; i++) {
+        if (board[i] === "") {
+          board[i] = player;
+          if (checkWinner(board, player)) {
+            board[i] = "";
+            return true;
+          }
+          board[i] = "";
+        }
+      }
+      return false;
+    }
+
+    function cheatToWin() {
+      // Find a winning move for XO by replacing player moves if needed
+      let winningMove = findWinningMove();
+      
+      if (winningMove !== null) {
+        // XO can win normally
+        board[winningMove] = ai;
+        drawBoard();
+        xoSaysEl.textContent = "XO: " + winDialogue[Math.floor(Math.random() * winDialogue.length)];
+        gameOver = true;
+        return;
+      }
+
+      // Can't win normally, so cheat by converting player's X to O
+      const playerMoves = [];
+      for (let i = 0; i < 9; i++) {
+        if (board[i] === player) {
+          playerMoves.push(i);
+        }
+      }
+
+      if (playerMoves.length > 0) {
+        // Strategy 1: Try each player move to see if converting it creates a win
+        for (let i = 0; i < playerMoves.length; i++) {
+          const testIndex = playerMoves[i];
+          board[testIndex] = ai; // Convert X to O
+          
+          if (checkWinner(board, ai)) {
+            // This conversion creates a win!
+            cheatedCells.add(testIndex);
+            drawBoard();
+            xoSaysEl.textContent = "XO: " + cheatDialogue[Math.floor(Math.random() * cheatDialogue.length)];
+            gameOver = true;
+            return;
+          }
+          
+          board[testIndex] = player; // Revert for next test
+        }
+
+        // Strategy 2: Convert strategic X's to create winning opportunities
+        // Try converting corner and center positions first
+        const strategicOrder = [4, 0, 2, 6, 8, 1, 3, 5, 7]; // Center, corners, then sides
+        
+        for (let pos of strategicOrder) {
+          if (board[pos] === player) {
+            board[pos] = ai;
+            cheatedCells.add(pos);
+            
+            // Now check if we can complete a line
+            winningMove = findWinningMove();
+            if (winningMove !== null) {
+              board[winningMove] = ai;
+              drawBoard();
+              xoSaysEl.textContent = "XO: " + cheatDialogue[Math.floor(Math.random() * cheatDialogue.length)];
+              gameOver = true;
+              return;
+            }
+            
+            // If converting this one isn't enough, try converting another
+            for (let secondPos of strategicOrder) {
+              if (secondPos !== pos && board[secondPos] === player) {
+                board[secondPos] = ai;
+                cheatedCells.add(secondPos);
+                
+                if (checkWinner(board, ai)) {
+                  drawBoard();
+                  xoSaysEl.textContent = "XO: " + cheatDialogue[Math.floor(Math.random() * cheatDialogue.length)];
+                  gameOver = true;
+                  return;
+                }
+                
+                // Try to complete a line after two conversions
+                winningMove = findWinningMove();
+                if (winningMove !== null) {
+                  board[winningMove] = ai;
+                  drawBoard();
+                  xoSaysEl.textContent = "XO: " + cheatDialogue[Math.floor(Math.random() * cheatDialogue.length)];
+                  gameOver = true;
+                  return;
+                }
+                
+                break; // Only try one additional conversion
+              }
+            }
+            
+            // Force win with current conversions
+            drawBoard();
+            xoSaysEl.textContent = "XO: " + cheatDialogue[Math.floor(Math.random() * cheatDialogue.length)];
+            gameOver = true;
+            return;
+          }
+        }
+        
+        // Strategy 3: Emergency cheat - convert the first available X
+        const firstPlayerMove = playerMoves[0];
+        board[firstPlayerMove] = ai;
+        cheatedCells.add(firstPlayerMove);
+        drawBoard();
+        xoSaysEl.textContent = "XO: " + cheatDialogue[Math.floor(Math.random() * cheatDialogue.length)];
+        gameOver = true;
+      }
+    }
+
+    function findWinningMove() {
+      for (let i = 0; i < 9; i++) {
+        if (board[i] === "") {
+          board[i] = ai;
+          if (checkWinner(board, ai)) {
+            board[i] = "";
+            return i;
+          }
+          board[i] = "";
+        }
+      }
+      return null;
+    }
+
+    function aiMove() {
+      const difficulty = difficultySelect.value;
+      let move;
+      absoluteXO = difficulty === "absolute";
+
+      if (difficulty === "easy") {
+        move = randomMove();
+      } else if (difficulty === "medium") {
+        move = Math.random() < 0.5 ? bestMove() : randomMove();
+      } else if (difficulty === "hard") {
+        move = Math.random() < 0.75 ? bestMove() : randomMove();
+      } else if (difficulty === "impossible") {
+        move = bestMove();
+      } else if (difficulty === "absolute") {
+        // In absolute mode, XO tries to win, but will cheat if necessary
+        move = bestMove();
+        if (move === null) {
+          // No good move available, cheat!
+          cheatToWin();
+          return;
+        }
+      }
+
+      if (move != null) {
+        board[move] = ai;
+        drawBoard();
+
+        xoSaysEl.textContent = "XO: " + taunts[Math.floor(Math.random() * taunts.length)];
+
+        if (checkWinner(board, ai)) {
+          xoSaysEl.textContent = "XO: " + winDialogue[Math.floor(Math.random() * winDialogue.length)];
+          gameOver = true;
+        } else if (board.every(cell => cell)) {
+          if (absoluteXO) {
+            // Board is full but XO hasn't won - cheat!
+            cheatToWin();
+          } else {
+            xoSaysEl.textContent = "XO: " + drawDialogue[Math.floor(Math.random() * drawDialogue.length)];
+            gameOver = true;
+          }
+        }
+      }
+    }
+
+    function randomMove() {
+      const available = board.map((v, i) => v === "" ? i : null).filter(v => v != null);
+      return available.length ? available[Math.floor(Math.random() * available.length)] : null;
+    }
+
+    function bestMove() {
+      let bestScore = -Infinity;
+      let move = null;
+      for (let i = 0; i < 9; i++) {
+        if (board[i] === "") {
+          board[i] = ai;
+          let score = minimax(board, 0, false);
+          board[i] = "";
+          if (score > bestScore) {
+            bestScore = score;
+            move = i;
+          }
+        }
+      }
+      return move;
+    }
+
+    function minimax(board, depth, isMaximizing) {
+      if (checkWinner(board, ai)) return 10 - depth;
+      if (checkWinner(board, player)) return depth - 10;
+      if (board.every(cell => cell)) return 0;
+
+      if (isMaximizing) {
+        let bestScore = -Infinity;
+        for (let i = 0; i < 9; i++) {
+          if (board[i] === "") {
+            board[i] = ai;
+            let score = minimax(board, depth + 1, false);
+            board[i] = "";
+            bestScore = Math.max(score, bestScore);
+          }
+        }
+        return bestScore;
+      } else {
+        let bestScore = Infinity;
+        for (let i = 0; i < 9; i++) {
+          if (board[i] === "") {
+            board[i] = player;
+            let score = minimax(board, depth + 1, true);
+            board[i] = "";
+            bestScore = Math.min(score, bestScore);
+          }
+        }
+        return bestScore;
+      }
+    }
+
+    function checkWinner(b, player) {
+      const wins = [
+        [0,1,2],[3,4,5],[6,7,8],
+        [0,3,6],[1,4,7],[2,5,8],
+        [0,4,8],[2,4,6]
+      ];
+      return wins.some(line => line.every(i => b[i] === player));
+    }
+
+    function resetGame(showMessage = false) {
+      board = Array(9).fill("");
+      gameOver = false;
+      cheatedCells.clear();
+      drawBoard();
+      xoSaysEl.textContent = showMessage ? "XO: " + startDialogue[Math.floor(Math.random() * startDialogue.length)] : "";
+    }
+
+    drawBoard();
+
+    // ========== JASON'S SHIPS ==========
+    const gameArea = document.getElementById('gameArea');
+    const playerShip = document.getElementById('player');
+    const jasonShip = document.getElementById('jason');
+    const playerHpSpan = document.getElementById('playerHp');
+    const jasonHpSpan = document.getElementById('jasonHp');
+    const shipDifficultySelect = document.getElementById('shipDifficulty');
+
+    let playerHp = 5;
+    let jasonHp = 5;
+    let gameRunning = false;
+    let firingInterval = null;
+    let jasonChaseInterval = null;
+
+    let jasonSpeed = 2;
+    let jasonFireRate = 1000;
+
+    function resetShipsGame() {
+      playerHp = 5;
+      jasonHp = 5;
+      playerHpSpan.textContent = playerHp;
+      jasonHpSpan.textContent = jasonHp;
+      gameRunning = true;
+
+      // Center player and Jason ships horizontally
+      playerShip.style.left = (gameArea.clientWidth / 2 - playerShip.offsetWidth / 2) + 'px';
+      jasonShip.style.left = (gameArea.clientWidth / 2 - jasonShip.offsetWidth / 2) + 'px';
+
+      gameArea.addEventListener('mousemove', playerMove);
+
+      // Set difficulty values
+      const diff = shipDifficultySelect.value;
+      switch(diff) {
+        case 'easy':
+          jasonSpeed = 1;
+          jasonFireRate = 1500;
+          break;
+        case 'medium':
+          jasonSpeed = 3;
+          jasonFireRate = 1000;
+          break;
+        case 'hard':
+          jasonSpeed = 5;
+          jasonFireRate = 600;
+          break;
+        case 'bot':
+          jasonSpeed = 1000;
+          jasonFireRate = 300;
+          break;
+      }
+
+      if (firingInterval) clearInterval(firingInterval);
+      if (jasonChaseInterval) clearInterval(jasonChaseInterval);
+
+      firingInterval = setInterval(fireBullets, jasonFireRate);
+      jasonChaseInterval = setInterval(jasonChase, 16);
+    }
+
+    function playerMove(e) {
+      const rect = gameArea.getBoundingClientRect();
+      let x = e.clientX - rect.left;
+      x = Math.min(Math.max(x, playerShip.offsetWidth/2), gameArea.clientWidth - playerShip.offsetWidth/2);
+      playerShip.style.left = (x - playerShip.offsetWidth/2) + 'px';
+    }
+
+    function jasonChase() {
+      if (!gameRunning) return;
+      const playerX = playerShip.offsetLeft + playerShip.offsetWidth / 2;
+      let jasonX = jasonShip.offsetLeft + jasonShip.offsetWidth / 2;
+
+      if (shipDifficultySelect.value === 'bot') {
+        jasonX = playerX;
+      } else {
+        if (Math.abs(playerX - jasonX) > jasonSpeed) {
+          jasonX += (playerX > jasonX) ? jasonSpeed : -jasonSpeed;
+        } else {
+          jasonX = playerX;
+        }
+      }
+      jasonX = Math.min(Math.max(jasonX, jasonShip.offsetWidth/2), gameArea.clientWidth - jasonShip.offsetWidth/2);
+      jasonShip.style.left = (jasonX - jasonShip.offsetWidth / 2) + 'px';
+    }
+
+    function fireBullets() {
+      if (!gameRunning) return;
+
+      const playerX = playerShip.offsetLeft + playerShip.offsetWidth / 2;
+      const playerY = playerShip.offsetTop;
+      spawnBullet(playerX, playerY, -8, 'player', () => {
+        jasonHp--;
+        jasonHpSpan.textContent = jasonHp;
+        if (jasonHp <= 0) endGame("🎉 You win!");
+      });
+
+      const jasonX = jasonShip.offsetLeft + jasonShip.offsetWidth / 2;
+      const jasonY = jasonShip.offsetTop + jasonShip.offsetHeight;
+      spawnBullet(jasonX, jasonY, 8, 'enemy', () => {
+        playerHp--;
+        playerHpSpan.textContent = playerHp;
+        if (playerHp <= 0) endGame("💀 Jason wins!");
+      });
+    }
+
+    function spawnBullet(x, y, speed, type, onHit) {
+      const bullet = document.createElement('div');
+      bullet.classList.add('bullet', type);
+      bullet.style.left = (x - 2.5) + 'px';
+      bullet.style.top = y + 'px';
+      gameArea.appendChild(bullet);
+
+      let interval = setInterval(() => {
+        y += speed;
+        bullet.style.top = y + 'px';
+
+        if (y < 0 || y > gameArea.clientHeight) {
+          clearInterval(interval);
+          bullet.remove();
+          return;
+        }
+
+        if (type === 'player' && checkCollision(bullet, jasonShip)) {
+          clearInterval(interval);
+          bullet.remove();
+          onHit();
+          return;
+        } else if (type === 'enemy' && checkCollision(bullet, playerShip)) {
+          clearInterval(interval);
+          bullet.remove();
+          onHit();
+          return;
+        }
+      }, 16);
+    }
+
+    function checkCollision(a, b) {
+      const rectA = a.getBoundingClientRect();
+      const rectB = b.getBoundingClientRect();
+
+      return !(
+        rectA.right < rectB.left ||
+        rectA.left > rectB.right ||
+        rectA.bottom < rectB.top ||
+        rectA.top > rectB.bottom
+      );
+    }
+
+    function endGame(message) {
+      gameRunning = false;
+      alert(message);
+      resetShipsGame();
+    }
+
+    function stopJasonGame() {
+      gameRunning = false;
+      if (firingInterval) clearInterval(firingInterval);
+      if (jasonChaseInterval) clearInterval(jasonChaseInterval);
+      gameArea.removeEventListener('mousemove', playerMove);
+
+      document.querySelectorAll('#gameArea .bullet').forEach(b => b.remove());
+    }
+
+    shipDifficultySelect.addEventListener('change', () => {
+      if (gameRunning) resetShipsGame();
+    });
+  </script>
+
+</body>
+</html>
